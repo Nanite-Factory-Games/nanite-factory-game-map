@@ -26,6 +26,11 @@ ewebsock = { version = "0.8", features = ["tls"], optional = true }
 image = { version = "0.25", default-features = false, features = ["png"], optional = true }
 serde_json = { version = "1", optional = true }
 
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# ewebsock enables rustls without a provider. Select only Ring so rustls
+# can initialize it automatically on the first secure connection.
+rustls = { version = "0.23.35", default-features = false, features = ["std", "ring", "tls12"], optional = true }
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = { version = "0.2", optional = true }
 serde-wasm-bindgen = { version = "0.6", optional = true }
@@ -34,7 +39,7 @@ serde-wasm-bindgen = { version = "0.6", optional = true }
 default = ["app"]
 app = [
     "dep:bevy", "dep:anyhow", "dep:aseprite-loader",
-    "dep:ewebsock", "dep:image", "dep:serde_json", "dep:wasm-bindgen",
+    "dep:ewebsock", "dep:rustls", "dep:image", "dep:serde_json", "dep:wasm-bindgen",
     "dep:serde-wasm-bindgen",
 ]
 

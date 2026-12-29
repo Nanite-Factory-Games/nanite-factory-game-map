@@ -3,7 +3,7 @@ fn main() -> anyhow::Result<()> {
     {
         let address = std::env::args()
             .nth(1)
-            .unwrap_or_else(|| "127.0.0.1:8080".into());
+            .unwrap_or_else(|| "ws://127.0.0.1:8080/v1".into());
         if address == "--demo" {
             return nanite_factory_game_map::app::demo();
         }
