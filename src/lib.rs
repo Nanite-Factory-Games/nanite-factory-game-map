@@ -1,27 +1,29 @@
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
-use cfg_if;
-use serde::{Serialize, Deserialize};
 use strum::EnumString;
 
-cfg_if::cfg_if! {
-    if #[cfg(feature = "app")] {
-        pub mod app;
-        mod actions;
-        mod asset_reader;
-        mod camera;
-        mod entities;
-        pub mod remote;
-        mod selection;
-        mod shared;
-        mod tilemap;
+pub mod snapshot;
 
-        pub mod timeline;
-        mod wasm_api;
-    }
-}
+#[cfg(feature = "app")]
+pub mod app;
+#[cfg(feature = "app")]
+mod art;
+#[cfg(feature = "app")]
+mod hud;
+#[cfg(feature = "app")]
+mod remote;
+#[cfg(feature = "app")]
+mod scene;
+#[cfg(feature = "app")]
+mod tilemap;
+#[cfg(all(feature = "app", target_arch = "wasm32"))]
+mod wasm_api;
 
-#[derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Clone, Serialize, Deserialize)]
+#[derive(
+    Debug, rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Copy, Clone, Serialize, Deserialize,
+)]
 pub struct Vec2 {
     pub x: f32,
     pub y: f32,
@@ -30,23 +32,27 @@ pub struct Vec2 {
 impl Vec2 {
     pub fn new(x: f32, y: f32) -> Self {
         Self { x, y }
-    } 
-    
+    }
+
     #[cfg(feature = "app")]
     pub fn extend(&self, z: f32) -> bevy::prelude::Vec3 {
         bevy::prelude::Vec3::new(self.x, self.y, z)
     }
 }
 
-#[derive(Clone, Serialize, Deserialize, rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)]
+#[derive(
+    Debug, Clone, Serialize, Deserialize, rkyv::Archive, rkyv::Serialize, rkyv::Deserialize,
+)]
 pub struct ServerInfo {
     pub url: String,
-    pub token: Option<String>
+    pub token: Option<String>,
 }
 
 pub type MapAssets = HashMap<String, Vec<u8>>;
 
-#[derive(Clone, Serialize, Deserialize, rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)]
+#[derive(
+    Debug, Clone, Serialize, Deserialize, rkyv::Archive, rkyv::Serialize, rkyv::Deserialize,
+)]
 #[cfg_attr(feature = "app", derive(bevy::ecs::resource::Resource))]
 pub struct MapConfiguration {
     pub tickrate: u64,
@@ -75,7 +81,9 @@ impl MapConfiguration {
 }
 
 /// Events to control how the map behaves
-#[derive(Clone, Serialize, Deserialize, rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)]
+#[derive(
+    Debug, Clone, Serialize, Deserialize, rkyv::Archive, rkyv::Serialize, rkyv::Deserialize,
+)]
 pub enum MapEvent {
     TimelineFrame(TimelineFrame),
     ClearTimeline,
@@ -85,7 +93,9 @@ pub enum MapEvent {
     ConnectionClosed,
 }
 
-#[derive(Default, Clone, rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Serialize, Deserialize)]
+#[derive(
+    Debug, Default, Clone, rkyv::Archive, rkyv::Serialize, rkyv::Deserialize, Serialize, Deserialize,
+)]
 #[cfg_attr(feature = "app", derive(bevy::ecs::resource::Resource))]
 pub struct TimelineFrame {
     // List of ids of characters that moved and their new positions
@@ -98,7 +108,17 @@ pub struct TimelineFrame {
     pub npc_actions: HashMap<u64, (Action, Vec2)>,
 }
 
-#[derive(Clone, Serialize, Deserialize, EnumString, strum::Display, rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Serialize,
+    Deserialize,
+    EnumString,
+    strum::Display,
+    rkyv::Archive,
+    rkyv::Serialize,
+    rkyv::Deserialize,
+)]
 #[strum(serialize_all = "lowercase")]
 pub enum Action {
     #[serde(rename = "fishing")]
@@ -108,41 +128,55 @@ pub enum Action {
 }
 
 impl Action {
-    /// Appends _n, _e, _s, _w, or _ne ... etc to the end of the string depending on the direction
-    pub fn to_string_with_direction(&self, player_direction: Vec2, target_direction: Vec2) -> String {
-        let mut string = self.to_string();
-        if player_direction.x > 0.0 && target_direction.x < 0.0 {
-            string.push_str("_n");
-        } else if player_direction.x < 0.0 && target_direction.x > 0.0 {
-            string.push_str("_s");
-        } else if player_direction.y > 0.0 && target_direction.y < 0.0 {
-            string.push_str("_e");
-        } else if player_direction.y < 0.0 && target_direction.y > 0.0 {
-            string.push_str("_w");
-        } else if player_direction.x > 0.0 && target_direction.x < 0.0 {
-            string.push_str("_ne");
-        } else if player_direction.x < 0.0 && target_direction.x > 0.0 {
-            string.push_str("_se");
-        } else if player_direction.y > 0.0 && target_direction.y < 0.0 {
-            string.push_str("_nw");
-        } else if player_direction.y < 0.0 && target_direction.y > 0.0 {
-            string.push_str("_sw");
+    pub fn to_string_with_direction(&self, player: Vec2, target: Vec2) -> String {
+        let x = target.x - player.x;
+        let y = target.y - player.y;
+        let vertical = if y > 0. {
+            "n"
+        } else if y < 0. {
+            "s"
+        } else {
+            ""
+        };
+        let horizontal = if x > 0. {
+            "e"
+        } else if x < 0. {
+            "w"
+        } else {
+            ""
+        };
+        if vertical.is_empty() && horizontal.is_empty() {
+            self.to_string()
+        } else {
+            format!("{self}_{vertical}{horizontal}")
         }
-        string
     }
 }
 
-#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-pub fn get_assets_recursively(path: &Path, assets: &mut HashMap<String, Vec<u8>>) {
-    for entry in std::fs::read_dir(path).unwrap() {
-        let entry = entry.unwrap();
-        if entry.path().is_dir() {
-            get_assets_recursively(&entry.path(), assets);
-        } else {
-            let path = entry.path().to_path_buf();
-            let path_string = path.to_str().unwrap().to_string().replace("assets/", "");
-            let bytes = std::fs::read(path).unwrap();
-            assets.insert(path_string.clone(), bytes);
+#[cfg(not(target_arch = "wasm32"))]
+pub fn get_assets_recursively(path: &Path, assets: &mut MapAssets) -> std::io::Result<()> {
+    fn visit(root: &Path, path: &Path, assets: &mut MapAssets) -> std::io::Result<()> {
+        for entry in std::fs::read_dir(path)? {
+            let entry = entry?;
+            let path = entry.path();
+            let kind = entry.file_type()?;
+            if kind.is_dir() && entry.file_name() != "backups" {
+                visit(root, &path, assets)?;
+            } else if kind.is_file()
+                && matches!(
+                    path.extension().and_then(|e| e.to_str()),
+                    Some("ldtk" | "ldtkl" | "png" | "aseprite")
+                )
+            {
+                let name = path
+                    .strip_prefix(root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace(std::path::MAIN_SEPARATOR, "/");
+                assets.insert(name, std::fs::read(path)?);
+            }
         }
+        Ok(())
     }
+    visit(path, path, assets)
 }

@@ -1,89 +1,55 @@
 [package]
 name = "nanite-factory-game-map"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 
 [profile.dev]
 opt-level = 1
+debug = 1
 
-# Enable a large amount of optimization in the dev profile for dependencies.
 [profile.dev.package."*"]
-opt-level = 3
+opt-level = 2
+debug = false
 
 [dependencies]
-bevy = { version = "0.16.1", features = ["configurable_error_handler"], optional = true }
-bevy_ecs_tilemap = { version = "0.16.0", optional = true }
-bevy_pancam = { version = "0.18.0", optional = true }
-bevy_quick_response = { version = "0.4.1", optional = true }
-crossbeam-channel = { version = "0.5.14", optional = true }
-thiserror = { version = "2.0.12", optional = true }
-bevy_tweening = { version = "0.13.0", optional = true }
-wasm-streams = { version = "0.4.2", optional = true }
-wasm-bindgen = { version = "0.2.100", optional = true }
-serde = { version = "1.0.219"}
-serde-wasm-bindgen = { version = "0.6.5", optional = true }
-anyhow = { version = "1.0.98", optional = true }
-tracing-wasm = { version = "0.2.1", optional = true }
-bevy_aseprite_ultra = { git = "https://github.com/Lommix/bevy_aseprite_ultra.git", rev = "6a3d5b7891670e8a77091101a80fcfc0d2476e22", optional = true }
-wasm-bindgen-futures = { version = "0.4.50", optional = true }
-ldtk_rust = { git = "https://github.com/daniel-brenot/ldtk_rust.git", features = ["bevy"], optional = true }
-serde_json = { version = "1.0.141", optional = true }
-bevy-inspector-egui = { version = "0.32.0", optional = true }
-strum = { version = "0.27.2", features = ["derive"]}
-rkyv = { version = "0.8.12"}
-cfg-if = { version = "1.0.4"}
-ewebsock = "0.8.0"
-tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
-wasm_result = { path = "wasm_result" }
+# Keep the wire types usable without the client or any rendering dependencies.
+serde = { version = "1.0", features = ["derive"] }
+rkyv = "0.8.15"
+strum = { version = "0.28", features = ["derive"] }
+bevy = { version = "0.20.1", optional = true, default-features = false, features = [
+    "std", "default_app", "bevy_winit", "multi_threaded",
+    "x11", "wayland", "webgl2", "2d_bevy_render", "ui_bevy_render",
+] }
+anyhow = { version = "1", optional = true }
+aseprite-loader = { version = "0.3.4", optional = true }
+ewebsock = { version = "0.8", features = ["tls"], optional = true }
+image = { version = "0.25", default-features = false, features = ["png"], optional = true }
+serde_json = { version = "1", optional = true }
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { version = "0.2", optional = true }
+serde-wasm-bindgen = { version = "0.6", optional = true }
 
 [features]
-default = ["atlas", "render", "app"]
-atlas = ["bevy_ecs_tilemap/atlas"]
-render = ["bevy_ecs_tilemap/render"]
+default = ["app"]
 app = [
-    "bevy",
-    "bevy_ecs_tilemap",
-    "bevy_pancam",
-    "bevy_quick_response",
-    "crossbeam-channel",
-    "thiserror",
-    "bevy_tweening",
-    "wasm-streams",
-    "wasm-bindgen",
-    "serde-wasm-bindgen",
-    "anyhow",
-    "tracing-wasm",
-    "bevy_aseprite_ultra",
-    "wasm-bindgen-futures",
-    "ldtk_rust",
-    "serde_json",
-    "bevy-inspector-egui",
+    "dep:bevy", "dep:anyhow", "dep:aseprite-loader",
+    "dep:ewebsock", "dep:image", "dep:serde_json", "dep:wasm-bindgen",
+    "dep:serde-wasm-bindgen",
 ]
 
-# Hold your breath, this is a big one
 [profile.release]
-lto="fat"
+lto = "fat"
 codegen-units = 1
 overflow-checks = false
 incremental = false
-debug=0
+debug = 0
 strip = "debuginfo"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
 
-[package.metadata.wasm-pack.profile.release]
-# wasm-opt = [
-#     "-O4",
-#     "--one-caller-inline-max-function-size",
-#     "255",
-#     "--inline-functions-with-loops",
-#     "--ignore-implicit-traps",
-#     "--traps-never-happen",
-#     "--low-memory-unused",
-#     "--fast-math",
-#     "--zero-filled-memory",
-#     "--flexible-inline-max-function-size",
-#     "255",
-#     ]
+[[bin]]
+name = "nanite-factory-game-map"
+path = "src/main.rs"
+required-features = ["app"]
